@@ -66,10 +66,29 @@ main{max-width:1200px;margin:0 auto;padding:16px}
 .monthbar button{width:38px;height:38px;border-radius:8px;background:#2a475e;color:#fff;font-size:16px;padding:0}
 #mesAtual{font-size:15px;font-weight:800;text-transform:capitalize;color:#fff;min-width:140px;text-align:center}
 
-/* layout com sidebar de filtros (flags) */
-.layout{display:flex;gap:14px;align-items:flex-start}
-.sidebar{width:240px;flex-shrink:0;display:flex;flex-direction:column;gap:12px;position:sticky;top:76px}
-@media(max-width:900px){.layout{flex-direction:column}.sidebar{width:100%;position:static}}
+/* layout com sidebar de filtros */
+.layout{
+  display:grid;
+  grid-template-columns:240px minmax(0,1fr);
+  grid-template-areas:'filtros tipo' 'filtros novo' 'filtros resumo' 'filtros busca' 'filtros lista';
+  column-gap:14px;
+}
+.layout > .filterbar{grid-area:tipo}
+.layout > .quick{grid-area:novo}
+.layout > .cards{grid-area:resumo}
+.sidebar{grid-area:filtros;align-self:start;display:grid;gap:12px;position:sticky;top:76px}
+.lista-toolbar{grid-area:busca;display:flex;align-items:end;gap:8px;margin-bottom:12px}
+.lista-busca{flex:1;min-width:0}
+.btn-filtros{display:none;min-height:40px}
+.btn-filtros[aria-expanded="true"]{border-color:var(--accent)}
+.layout > .twrap{grid-area:lista}
+@media(max-width:900px){
+  .layout{display:block}
+  .btn-filtros{display:block}
+  .sidebar{display:none;position:static;margin-bottom:12px}
+  .sidebar.aberta{display:grid}
+}
+@media(max-width:600px){.lista-busca input{font-size:16px}}
 .fgroup{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:12px}
 .fgroup h4{color:var(--muted);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
 .fgroup .rows{display:flex;flex-direction:column;gap:6px}
@@ -220,8 +239,73 @@ footer code{color:var(--accent)}
   </div>
 
   <div class="layout">
-    <!-- SIDEBAR ESQUERDA: FILTROS EM FLAG -->
-    <aside class="sidebar">
+    <div class="filterbar" style="grid-template-columns:1fr auto">
+      <div><label>Tipo</label>
+        <div class="seg" id="segTipo">
+          <button data-v="" class="active" onclick="setTipo('',this)">Todos</button>
+          <button data-v="pagar" onclick="setTipo('pagar',this)">A pagar</button>
+          <button data-v="receber" onclick="setTipo('receber',this)">A receber</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:end;gap:8px;flex-wrap:wrap">
+        <button class="btn-ghost btn-small" onclick="irHoje()">📅 Mês atual</button>
+        <button class="btn-ghost btn-small" onclick="sincronizarAgora()" title="Sincronizar com a nuvem">☁ Sincronizar</button>
+        <button class="btn-ghost btn-small" onclick="limparCacheERecarregar()" title="Limpar cache do navegador e recarregar dados do momento em tempo real">🧹 Limpar Cache</button>
+      </div>
+    </div>
+
+    <!-- CRIAÇÃO EM UMA ÚNICA LINHA -->
+    <div class="quick">
+      <h3 style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin-bottom:10px">
+        <span style="display:flex;gap:8px;align-items:center;justify-self:start">
+          <label style="margin:0">Data *</label>
+          <input id="qData" type="date" style="width:160px">
+        </span>
+        <span class="qchecks" style="justify-self:center">
+          <label class="qcheck pag on" id="qcPagar"><input type="checkbox" checked onchange="setQTipo('pagar')">🔴 Pagar</label>
+          <label class="qcheck rec" id="qcReceber"><input type="checkbox" onchange="setQTipo('receber')">🟢 Receber</label>
+        </span>
+        <span></span>
+      </h3>
+      <input type="hidden" id="qTipo" value="pagar">
+      <div class="quick-row">
+        <div id="qNomeWrap"><label>Nome da conta *</label><input id="qNome" placeholder="Ex: Aluguel, Salário" autocomplete="off"></div>
+        <div id="qContaWrap"><label>Conta *</label><select id="qConta"><option value="" disabled selected>Selecione...</option></select></div>
+        <div id="qRepWrap"><label>Repetição *</label>
+          <select id="qRep" onchange="onRepChange()"><option value="" disabled selected>Selecione...</option></select>
+        </div>
+        <div id="qtdWrap" style="display:none"><label id="qtdLbl">Qtd. parcelas</label><input id="qQtd" type="number" min="2" max="60" value="12" oninput="updRepHint()"></div>
+        <div id="qValorWrap"><label>Valor</label><input id="qValor" class="valor-input" placeholder="R$ 0,00" inputmode="numeric" autocomplete="off"></div>
+        <div id="qBtnWrap">
+          <button class="btn-add" onclick="salvarLinha()" title="Adicionar lançamento">✓</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;flex-wrap:wrap">
+        <div class="hint" id="repHint" style="margin:0;flex:1;min-width:180px">Selecione uma repetição para configurar o lançamento.</div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;white-space:nowrap">🔗 Link / Boleto:</span>
+          <input id="qLink" placeholder="Cole o link ou boleto aqui (opcional)" style="height:26px;padding:3px 8px;font-size:11px;width:280px;border-radius:6px;background:#0e141b;border:1px solid var(--border);color:var(--text)" autocomplete="off">
+        </div>
+      </div>
+    </div>
+
+    <div class="cards">
+      <div class="card"><small class="verde">A receber</small><div class="valor verde" id="cRec">R$ 0,00</div><div class="detalhe" id="cRecDet">—</div></div>
+      <div class="card-op minus" title="Menos">−</div>
+      <div class="card"><small class="vermelho">A pagar</small><div class="valor vermelho" id="cPag">R$ 0,00</div><div class="detalhe" id="cPagDet">—</div></div>
+      <div class="card-op equal" title="Igual">=</div>
+      <div class="card"><small>Saldo filtrado (previsto)</small><div class="valor" id="cSaldo">R$ 0,00</div><div class="detalhe" id="cSaldoDet">—</div></div>
+    </div>
+
+    <div class="lista-toolbar">
+      <div class="lista-busca">
+        <label for="buscaLancamentos">Buscar no mês</label>
+        <input id="buscaLancamentos" type="search" placeholder="Nome do lançamento" autocomplete="off" oninput="renderLancamentos()">
+      </div>
+      <button type="button" class="btn-ghost btn-filtros" aria-controls="painelFiltros" aria-expanded="false" onclick="alternarFiltros(this)">Filtros</button>
+    </div>
+
+    <aside class="sidebar" id="painelFiltros" aria-label="Filtros dos lançamentos">
       <div class="fgroup">
         <h4>Status <span style="display:flex;gap:6px"><button class="btn-ghost btn-small" onclick="todosGrupo('status')">Todos</button><button class="btn-ghost btn-small" onclick="limparGrupo('status')">Limpar</button></span></h4>
         <div class="rows" id="flagsStatus"></div>
@@ -236,72 +320,12 @@ footer code{color:var(--accent)}
       </div>
     </aside>
 
-    <div class="content" style="flex:1;min-width:0">
-      <div class="filterbar" style="grid-template-columns:1fr auto">
-        <div><label>Tipo</label>
-          <div class="seg" id="segTipo">
-            <button data-v="" class="active" onclick="setTipo('',this)">Todos</button>
-            <button data-v="pagar" onclick="setTipo('pagar',this)">A pagar</button>
-            <button data-v="receber" onclick="setTipo('receber',this)">A receber</button>
-          </div>
-        </div>
-        <div style="display:flex;align-items:end;gap:8px;flex-wrap:wrap">
-          <button class="btn-ghost btn-small" onclick="irHoje()">📅 Mês atual</button>
-          <button class="btn-ghost btn-small" onclick="sincronizarAgora()" title="Sincronizar com a nuvem">☁ Sincronizar</button>
-          <button class="btn-ghost btn-small" onclick="limparCacheERecarregar()" title="Limpar cache do navegador e recarregar dados do momento em tempo real">🧹 Limpar Cache</button>
-        </div>
-      </div>
-
-      <!-- CRIAÇÃO EM UMA ÚNICA LINHA -->
-      <div class="quick">
-        <h3 style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin-bottom:10px">
-          <span style="display:flex;gap:8px;align-items:center;justify-self:start">
-            <label style="margin:0">Data *</label>
-            <input id="qData" type="date" style="width:160px">
-          </span>
-          <span class="qchecks" style="justify-self:center">
-            <label class="qcheck pag on" id="qcPagar"><input type="checkbox" checked onchange="setQTipo('pagar')">🔴 Pagar</label>
-            <label class="qcheck rec" id="qcReceber"><input type="checkbox" onchange="setQTipo('receber')">🟢 Receber</label>
-          </span>
-          <span></span>
-        </h3>
-        <input type="hidden" id="qTipo" value="pagar">
-        <div class="quick-row">
-          <div id="qNomeWrap"><label>Nome da conta *</label><input id="qNome" placeholder="Ex: Aluguel, Salário" autocomplete="off"></div>
-          <div id="qContaWrap"><label>Conta *</label><select id="qConta"><option value="" disabled selected>Selecione...</option></select></div>
-          <div id="qRepWrap"><label>Repetição *</label>
-            <select id="qRep" onchange="onRepChange()"><option value="" disabled selected>Selecione...</option></select>
-          </div>
-          <div id="qtdWrap" style="display:none"><label id="qtdLbl">Qtd. parcelas</label><input id="qQtd" type="number" min="2" max="60" value="12" oninput="updRepHint()"></div>
-          <div id="qValorWrap"><label>Valor</label><input id="qValor" class="valor-input" placeholder="R$ 0,00" inputmode="numeric" autocomplete="off"></div>
-          <div id="qBtnWrap">
-            <button class="btn-add" onclick="salvarLinha()" title="Adicionar lançamento">✓</button>
-          </div>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;flex-wrap:wrap">
-          <div class="hint" id="repHint" style="margin:0;flex:1;min-width:180px">Selecione uma repetição para configurar o lançamento.</div>
-          <div style="display:flex;align-items:center;gap:6px">
-            <span style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;white-space:nowrap">🔗 Link / Boleto:</span>
-            <input id="qLink" placeholder="Cole o link ou boleto aqui (opcional)" style="height:26px;padding:3px 8px;font-size:11px;width:280px;border-radius:6px;background:#0e141b;border:1px solid var(--border);color:var(--text)" autocomplete="off">
-          </div>
-        </div>
-      </div>
-
-      <div class="cards">
-        <div class="card"><small class="verde">A receber</small><div class="valor verde" id="cRec">R$ 0,00</div><div class="detalhe" id="cRecDet">—</div></div>
-        <div class="card-op minus" title="Menos">−</div>
-        <div class="card"><small class="vermelho">A pagar</small><div class="valor vermelho" id="cPag">R$ 0,00</div><div class="detalhe" id="cPagDet">—</div></div>
-        <div class="card-op equal" title="Igual">=</div>
-        <div class="card"><small>Saldo filtrado (previsto)</small><div class="valor" id="cSaldo">R$ 0,00</div><div class="detalhe" id="cSaldoDet">—</div></div>
-      </div>
-
-      <div class="twrap">
-        <table>
-          <thead><tr><th>Nome</th><th style="text-align:right">Conta</th><th style="text-align:right">Data</th><th style="text-align:right">Valor</th><th style="text-align:right">Ações</th></tr></thead>
-          <tbody id="tbody"></tbody>
-        </table>
-        <div class="empty" id="vazio" style="display:none">Nenhum lançamento com esses filtros.</div>
-      </div>
+    <div class="twrap">
+      <table>
+        <thead><tr><th>Nome</th><th style="text-align:right">Conta</th><th style="text-align:right">Data</th><th style="text-align:right">Valor</th><th style="text-align:right">Ações</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="empty" id="vazio" hidden>Nenhum lançamento com esses filtros.</div>
     </div>
   </div>
 </main>
@@ -861,6 +885,11 @@ function initValor(){
 }
 
 // ===== filtros (flags na sidebar) =====
+function alternarFiltros(botao){
+  const aberto=document.getElementById('painelFiltros').classList.toggle('aberta');
+  botao.setAttribute('aria-expanded',String(aberto));
+}
+
 function setTipo(v,el){fTipo=v;document.querySelectorAll('#segTipo button').forEach(b=>b.classList.remove('active'));el.classList.add('active');render();}
 function flagStatus(el){fStatus=el.checked?el.dataset.v:null;render();}
 function flagRep(el){const v=el.dataset.v;if(el.checked)selRep.add(v);else selRep.delete(v);render();}
@@ -1344,6 +1373,15 @@ function render(){
     const on=selContas.has(c);
     return '<label class="flagf '+(on?'on':'')+'"><input type="checkbox" data-v="'+escH(c)+'" '+(on?'checked':'')+' onchange="flagConta(this)"> '+escH(c)+'</label>';}).join('');
 
+  renderLancamentos();
+}
+
+function normalizarBusca(texto){
+  return String(texto ?? '').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim().replace(/\s+/g,' ');
+}
+
+function renderLancamentos(){
+  const busca=normalizarBusca(document.getElementById('buscaLancamentos').value);
   const mk=mesKey(mesRef);
   const lista=db.tx.filter(t=>{
     if((t.vencimento||'').slice(0,7)!==mk)return false;
@@ -1353,7 +1391,7 @@ function render(){
     if(fStatus==='abertas'&&t.pagamento)return false;
     if(!selRep.has((t.rep&&db.reps.some(r=>r.id===t.rep))?t.rep:'unica'))return false;
     if(t.conta&&!selContas.has(t.conta))return false;
-    return true;
+    return !busca||normalizarBusca(t.descricao).includes(busca);
   }).sort((a,b)=>(a.vencimento||'').localeCompare(b.vencimento||''));
 
   let rec=0,pag=0,recOk=0,pagOk=0;
@@ -1364,7 +1402,9 @@ function render(){
   document.getElementById('cRec').textContent=BRL(rec);document.getElementById('cRecDet').textContent='Consolidado '+BRL(recOk)+' • Aberto '+BRL(rec-recOk);
   document.getElementById('cPag').textContent=BRL(pag);document.getElementById('cPagDet').textContent='Consolidado '+BRL(pagOk)+' • Aberto '+BRL(pag-pagOk);
 
-  document.getElementById('vazio').style.display=lista.length?'none':'block';
+  const vazio=document.getElementById('vazio');
+  vazio.textContent=busca?'Nenhum lançamento encontrado para esta busca no mês selecionado.':'Nenhum lançamento com esses filtros.';
+  vazio.hidden=lista.length>0;
   document.getElementById('tbody').innerHTML=lista.map(t=>{const s=statusDe(t);
     const btnCons=t.pagamento
       ?'<button class="btn-rec btn-small" title="Consolidada — clique para estornar" onclick="darBaixa(\''+t.id+'\')">✔ Consolidada</button>'
